@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Moonlist | Base Agent Hub</title>
+    <link rel="canonical" href="https://base.moonlist.app" />
+
+    <script>
+        // Automatic redirection for standalone domain to maintain clean URLs
+        if (window.location.hostname === 'base.moonlist.app') {
+            if (window.location.pathname === '/base.html') {
+                window.location.replace('/');
+            }
+        }
+    </script>
+
+    <!-- Base App Meta Tags -->
+    <meta name="base:app_id" content="6a7a4f7405f178dfadc57998" />
+    <meta name="description" content="Moonlist Base Agent: Institutional execution and AI intelligence natively on Base network.">
+
+    <!-- Dependencies -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+
+    <!-- Correct browser-ready Coinbase Wallet SDK -->
+    <script src="https://unpkg.com/@coinbase/wallet-sdk@3.9.3/dist/wallet-sdk.js"></script>
+
+    <style>
+        :root {
+            --primary: #0052FF; /* Base Blue */
+            --primary-glow: rgba(0, 82, 255, 0.15);
+            --bg-dark: #020617;
+            --sidebar-bg: #0B0F1A;
+            --card-bg: rgba(15, 23, 42, 0.6);
+            --border: rgba(255, 255, 255, 0.08);
+            --text-main: #F1F5F9;
+            --text-muted: #64748B;
+            --success: #10D98A;
+            --radius: 16px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body, html { height: 100vh; background: var(--bg-dark); color: var(--text-main); font-family: 'Inter', sans-serif; overflow: hidden; }
+
+        .navbar { height: 64px; background: rgba(2, 6, 23, 0.8); backdrop-filter: blur(20px); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 32px; position: fixed; top: 0; left: 0; right: 0; z-index: 1000; }
+        .logo { display: flex; align-items: center; gap: 12px; text-decoration: none; color: white; font-weight: 800; font-size: 16px; letter-spacing: -0.5px; }
+        .logo img { width: 32px; height: 32px; border-radius: 8px; }
+
+        .app-container { display: flex; height: 100vh; padding-top: 64px; position: relative; }
+
+        .sidebar { width: 320px; background: var(--sidebar-bg); border-right: 1px solid var(--border); padding: 32px 20px; display: flex; flex-direction: column; transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1); z-index: 500; }
+
+        .section-label { font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; margin-bottom: 16px; letter-spacing: 0.1em; display: block; }
+
+        .wallet-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; cursor: pointer; transition: 0.3s; position: relative; margin-bottom: 12px; }
+        .wallet-card:hover { border-color: var(--primary); background: rgba(0, 82, 255, 0.05); }
+        .wallet-card.connected { border-color: var(--success); background: rgba(16, 217, 138, 0.03); }
+
+        .balance-card { background: linear-gradient(135deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01)); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 24px; }
+        .balance-value { font-size: 20px; font-weight: 700; font-family: 'JetBrains Mono'; margin-top: 4px; }
+
+        .action-item { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; cursor: pointer; transition: 0.2s; color: var(--text-muted); font-weight: 600; font-size: 14px; }
+        .action-item:hover { background: rgba(255,255,255,0.05); color: white; }
+        .action-item i { font-size: 20px; color: var(--primary); }
+
+        .chat-area { flex: 1; display: flex; flex-direction: column; background: radial-gradient(circle at 50% 0%, rgba(0, 82, 255, 0.05), transparent 70%); min-width: 0; position: relative; }
+        .messages-container { flex: 1; overflow-y: auto; padding: 40px 20px; scroll-behavior: smooth; }
+        .messages-wrapper { max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+
+        .message { display: flex; gap: 12px; max-width: 85%; }
+        .message.user { align-self: flex-end; flex-direction: row-reverse; }
+        .msg-content { background: var(--card-bg); padding: 14px 20px; border-radius: 20px; border-top-left-radius: 4px; font-size: 15px; line-height: 1.6; border: 1px solid var(--border); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .user .msg-content { background: var(--primary); color: white; border-top-left-radius: 20px; border-top-right-radius: 4px; border: none; box-shadow: 0 8px 20px var(--primary-glow); }
+
+        .input-area { padding: 24px; background: linear-gradient(to top, var(--bg-dark) 80%, transparent); }
+        .input-box { max-width: 800px; margin: 0 auto; background: #0F172A; border: 1px solid var(--border); border-radius: 24px; padding: 8px 16px; display: flex; align-items: center; gap: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+        input { flex: 1; background: transparent; border: none; color: white; outline: none; font-size: 16px; padding: 12px 0; }
+        .send-btn { width: 44px; height: 44px; border-radius: 50%; background: var(--primary); color: white; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s; box-shadow: 0 4px 12px var(--primary-glow); }
+        .send-btn:active { transform: scale(0.9); }
+
+        #status {
+            display: none; align-items: center; justify-content: center; gap: 8px;
+            font-size: 10px; color: var(--primary); font-weight: 800;
+            padding: 12px; letter-spacing: 0.15em; text-transform: uppercase;
+        }
+        .status-dot { width: 6px; height: 6px; background: var(--primary); border-radius: 50%; animation: statusPulse 1.5s infinite; }
+        @keyframes statusPulse { 0% { opacity: 0.3; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.2); } 100% { opacity: 0.3; transform: scale(0.8); } }
+
+        .mobile-wallet-toggle { display: none; }
+
+        @media (max-width: 900px) {
+            .sidebar { position: fixed; left: -100%; top: 0; bottom: 0; width: 280px; z-index: 3000; box-shadow: 20px 0 50px rgba(0,0,0,0.5); transition: 0.3s; }
+            .sidebar.active { left: 0; }
+            .navbar {
+                background: transparent;
+                border-bottom: none;
+                backdrop-filter: none;
+                -webkit-backdrop-filter: none;
+                padding: 12px 20px;
+                height: 60px;
+                pointer-events: none;
+            }
+            .navbar > div {
+                pointer-events: auto;
+                position: fixed;
+                top: 16px;
+                right: 16px;
+                z-index: 4000;
+            }
+            .logo, #connection-indicator { display: none !important; }
+            .mobile-wallet-toggle {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background: rgba(15, 23, 42, 0.7);
+                backdrop-filter: blur(10px);
+                -webkit-backdrop-filter: blur(10px);
+                border: 1px solid var(--border);
+                width: 32px;
+                height: 32px;
+                border-radius: 8px;
+                color: white;
+                cursor: pointer;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            }
+            .mobile-wallet-toggle i { font-size: 16px; }
+            .app-container { padding-top: 0; }
+            .messages-container { padding: 70px 12px 20px; }
+            .input-area { padding: 16px; }
+        }
+
+        /* Markdown Overrides */
+        .msg-content code { background: rgba(255,255,255,0.1); padding: 2px 6px; border-radius: 4px; font-family: 'JetBrains Mono'; font-size: 0.9em; }
+        .msg-content p { margin-bottom: 8px; }
+        .msg-content p:last-child { margin-bottom: 0; }
+
+    </style>
+</head>
+<body>
+
+    <nav class="navbar">
+        <div style="display:flex; align-items:center; gap:12px;">
+            <button class="mobile-wallet-toggle" onclick="toggleSidebar()"><i class="ph ph-list"></i></button>
+            <a href="/" class="logo">
+                <img src="https://moonlist.app/logo.jpg">
+                <span>MOONLIST <span style="color: var(--primary);">BASE</span></span>
+            </a>
+        </div>
+        <div id="connection-indicator" style="font-size: 10px; font-weight: 700; color: var(--text-muted); display: flex; align-items: center; gap: 6px;">
+            <div style="width: 6px; height: 6px; border-radius: 50%; background: #475569;"></div>
+            NOT CONNECTED
+        </div>
+    </nav>
+
+    <div class="app-container">
+        <aside class="sidebar" id="sidebar">
+            <span class="section-label">Institutional Access</span>
+            <div class="wallet-card" id="wallet-btn" onclick="closeSidebarIfMobile(); connectBase();">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <img src="https://moonlist.app/logo.jpg" width="28" style="border-radius: 4px;">
+                    <div>
+                        <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; margin-bottom: 2px;">Smart Wallet</div>
+                        <div id="addr-display" style="font-size: 14px; font-family: 'JetBrains Mono'; font-weight: 600;">Link Base App</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="balance-card">
+                <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Base Balance</div>
+                <div class="balance-value" id="base-balance">0.0000 ETH</div>
+            </div>
+
+            <span class="section-label">On-Chain Intents</span>
+            <div class="action-item" onclick="dailyCheckIn(); closeSidebarIfMobile();">
+                <i class="ph-fill ph-calendar-check"></i>
+                <span>Daily Check-in</span>
+            </div>
+            <div class="action-item" onclick="addMessage('Analyze my Base portfolio', true); handleSend('Analyze my Base portfolio'); closeSidebarIfMobile();">
+                <i class="ph-fill ph-chart-line-up"></i>
+                <span>Risk Audit</span>
+            </div>
+            <div class="action-item" onclick="addMessage('Best yield opportunities on Base?', true); handleSend('Best yield opportunities on Base?'); closeSidebarIfMobile();">
+                <i class="ph-fill ph-coins"></i>
+                <span>Yield Finder</span>
+            </div>
+
+            <div style="margin-top: auto; padding-top: 40px;">
+                <div style="background: rgba(0, 82, 255, 0.1); border: 1px solid rgba(0, 82, 255, 0.2); border-radius: 12px; padding: 12px; font-size: 11px; color: #94A3B8; line-height: 1.5;">
+                    <i class="ph ph-shield-check" style="color: var(--primary); margin-right: 4px;"></i>
+                    Secured by Coinbase Smart Wallet. Institutional routing active.
+                </div>
+            </div>
+        </aside>
+
+        <main class="chat-area">
+            <div class="messages-container" id="scroller">
+                <div class="messages-wrapper" id="list">
+                    <div id="landing" style="text-align: center; margin-top: 80px; padding: 0 20px;">
+                        <div style="background: var(--primary-glow); width: 80px; height: 80px; border-radius: 24px; display: flex; align-items: center; justify-content: center; margin: 0 auto 32px;">
+                            <i class="ph-fill ph-sparkle" style="font-size: 40px; color: var(--primary);"></i>
+                        </div>
+                        <h1 style="font-size: 36px; font-weight: 900; letter-spacing: -0.04em; margin-bottom: 16px;">Moonlist AI Hub</h1>
+                        <p style="color: var(--text-muted); max-width: 460px; margin: 0 auto; line-height: 1.6; font-size: 16px;">Execute multi-chain trades, protect from MEV, and audit institutional liquidity with a single signature.</p>
+
+                        <div style="margin-top: 48px; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px;">
+                            <button onclick="inputQuick('Swap 50% ETH for USDC')" style="background: var(--card-bg); border: 1px solid var(--border); color: white; padding: 10px 20px; border-radius: 100px; font-size: 13px; font-weight: 600; cursor: pointer;">"Swap 50% ETH"</button>
+                            <button onclick="inputQuick('Market sentiment analysis')" style="background: var(--card-bg); border: 1px solid var(--border); color: white; padding: 10px 20px; border-radius: 100px; font-size: 13px; font-weight: 600; cursor: pointer;">"Market Sentiment"</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="input-area">
+                <div id="status">
+                    <div class="status-dot"></div>
+                    <span id="status-text">SYNCHRONIZING WITH BASE...</span>
+                </div>
+                <div class="input-box">
+                    <input type="text" id="chat-input" placeholder="Initiate agent command (e.g. 'Swap 50% ETH for USDC')" autocomplete="off">
+                    <button class="send-btn" onclick="handleSend()"><i class="ph-bold ph-paper-plane-right"></i></button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const PROXY_URL = "https://endpoint.moonlist.app/v1";
+        const MOONLIST_KEY = "REPLACE_WITH_YOUR_KEY"; // Institutional Gateway Key
+        const OO_REFERRER = "0x47829C4cC2B2B603F84B520F966F76C40cfb1Fe2";
+        let walletAddress = '';
+        let coinbaseWallet, baseProvider, provider;
+        let tokenCache = {};
+        let chatHistory = [];
+        let marketCache = { data: [], lastFetch: 0 };
+        let basePortfolio = [];
+        let isRefreshing = false;
+
+        // Base Configuration (Proxied to hide sensitive CDP keys)
+        const BASE_CHAIN_ID = '0x2105'; // 8453
+        const BASE_RPC_URL = `${PROXY_URL}?target=base-rpc&ml-key=${MOONLIST_KEY}`;
+        const BUILDER_CODE_SUFFIX = "0x0b62635f33616739633939710080218021802180218021802180218021"; // Attribution Code
+
+        function initSDK() {
+            try {
+                if (window.CoinbaseWalletSDK) {
+                    coinbaseWallet = new window.CoinbaseWalletSDK({
+                        appName: 'Moonlist Base Agent',
+                        appLogoUrl: 'https://moonlist.app/logo.jpg',
+                        darkMode: true
+                    });
+
+                    // We use the query-param key approach for the wallet provider
+                    // as some extensions/SDKs strip custom headers during RPC calls.
+                    baseProvider = coinbaseWallet.makeWeb3Provider(BASE_RPC_URL, 8453);
+
+                    provider = new ethers.BrowserProvider(baseProvider);
+                    console.log("SDK Initialized");
+                } else if (window.ethereum) {
+                    baseProvider = window.ethereum;
+                    provider = new ethers.BrowserProvider(baseProvider);
+                    console.log("Injected Provider Initialized");
+                }
+            } catch (e) {
+                console.error("SDK Init failed", e);
+            }
+        }
+
+        // Initialize immediately
+        initSDK();
+
+        async function proxyFetch(target, path, params = null, method = 'GET', body = null) {
+            const res = await fetch(PROXY_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-MOONLIST-KEY': MOONLIST_KEY
+                },
+                body: JSON.stringify({ target, path, params, method, body })
+            });
+            return res.json();
+        }
+
+        async function connectBase() {
+            if (!baseProvider) initSDK();
+            if (!baseProvider) {
+                alert("Please install Coinbase Wallet or MetaMask to connect.");
+                return;
+            }
+
+            const btn = document.getElementById('wallet-btn');
+            const addrDisplay = document.getElementById('addr-display');
+            const indicator = document.getElementById('connection-indicator');
+
+            try {
+                btn.style.opacity = '0.5';
+                addrDisplay.innerText = 'CONNECTING...';
+
+                // Force request accounts
+                const accounts = await baseProvider.request({ method: 'eth_requestAccounts' });
+                walletAddress = accounts[0];
+
+                // Basename resolution (Production Standard for Base Apps)
+                try {
+                    const name = await provider.lookupAddress(walletAddress);
+                    if (name && (name.endsWith('.base.eth') || name.endsWith('.eth'))) {
+                        addrDisplay.innerText = name;
+                    } else {
+                        addrDisplay.innerText = walletAddress.substring(0, 6) + '...' + walletAddress.substring(38);
+                    }
+                } catch (e) {
+                    addrDisplay.innerText = walletAddress.substring(0, 6) + '...' + walletAddress.substring(38);
+                }
+
+                try {
+                    await baseProvider.request({
+                        method: 'wallet_switchEthereumChain',
+                        params: [{ chainId: BASE_CHAIN_ID }],
+                    });
+                } catch (switchError) {
+                    if (switchError.code === 4902) {
+                        await baseProvider.request({
+                            method: 'wallet_addEthereumChain',
+                            params: [{
+                                chainId: BASE_CHAIN_ID,
+                                chainName: 'Base',
+                                nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
+                                rpcUrls: [BASE_RPC_URL],
+                                blockExplorerUrls: ['https://basescan.org']
+                            }],
+                        });
+                    }
+                }
+
+                btn.classList.add('connected');
+                indicator.innerHTML = `<div style="width: 6px; height: 6px; border-radius: 50%; background: var(--success);"></div> BASE MAINNET`;
+                indicator.style.color = 'var(--success)';
+
+                updateBaseBalance();
+                addMessage("Securely connected to Base. Institutional agent active.", false);
+
+                // Auto-close sidebar on mobile after connection
+                closeSidebarIfMobile();
+            } catch (err) {
+                console.error(err);
+                addrDisplay.innerText = 'FAILED';
+                addMessage("Connection failed. Ensure your wallet is unlocked.", false);
+            } finally {
+                btn.style.opacity = '1';
+            }
+        }
+
+        async function updateBaseBalance() {
+            if (!walletAddress || !provider || isRefreshing) return;
+            isRefreshing = true;
+
+            try {
+                const [balance, tData] = await Promise.all([
+                    provider.getBalance(walletAddress),
+                    proxyFetch('alchemy', 'base-mainnet', null, 'POST', {
+                        jsonrpc: '2.0', id: 2, method: 'alchemy_getTokenBalances', params: [walletAddress]
+                    })
+                ]);
+
+                const ethAmt = parseFloat(ethers.formatEther(balance));
+                document.getElementById('base-balance').innerText = ethAmt.toFixed(4) + ' ETH';
+
+                const newPortfolio = [
+                    { symbol: 'ETH', amount: ethAmt, chain: 'Base', isNative: true }
+                ];
+
+                if (tData.result?.tokenBalances) {
+                    const tokens = tData.result.tokenBalances
+                        .filter(t => parseInt(t.tokenBalance, 16) > 0)
+                        .slice(0, 15);
+
+                    await Promise.allSettled(tokens.map(async (t) => {
+                        try {
+                            const mData = await proxyFetch('alchemy', 'base-mainnet', null, 'POST', {
+                                jsonrpc: '2.0', id: 3, method: 'alchemy_getTokenMetadata', params: [t.contractAddress]
+                            });
+                            if (mData.result?.symbol) {
+                                const bal = parseInt(t.tokenBalance, 16) / Math.pow(10, mData.result.decimals || 18);
+                                if (bal > 0.000001) {
+                                    newPortfolio.push({
+                                        symbol: mData.result.symbol,
+                                        amount: bal,
+                                        chain: 'Base',
+                                        isNative: false,
+                                        contract: t.contractAddress,
+                                        decimals: mData.result.decimals
+                                    });
+                                }
+                            }
+                        } catch (e) {}
+                    }));
+                }
+                basePortfolio = newPortfolio;
+            } catch (e) {
+                console.error("Balance refresh failed", e);
+            } finally {
+                isRefreshing = false;
+            }
+        }
+
+        // --- INSTITUTIONAL TOKEN RESOLUTION ---
+        async function resolveToken(chainId, symbol) {
+            if (!symbol || symbol === 'null' || symbol === 'undefined' || symbol === 'none') return null;
+
+            const cleanSym = symbol.toString().toUpperCase().trim();
+            const lowerSym = symbol.toString().toLowerCase().trim();
+            const cid = parseInt(chainId) || 8453;
+
+            // 1. Native Asset Identification
+            const nativeSyms = ['ETH', 'WETH', 'BNB', 'WBNB', 'MATIC', 'POL', 'AVAX', 'SOL', 'FTM', 'BASE'];
+            const nativeIds = ['ethereum', 'binancecoin', 'matic-network', 'avalanche-2', 'solana', 'fantom', 'base'];
+
+            if (nativeSyms.includes(cleanSym) || nativeIds.includes(lowerSym)) {
+                return { address: '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE', symbol: cleanSym, decimals: 18 };
+            }
+
+            // 2. Direct Contract Address
+            if (lowerSym.startsWith('0x') && lowerSym.length === 42) {
+                try {
+                    const data = await proxyFetch('alchemy', 'base-mainnet', null, 'POST', {
+                        jsonrpc: '2.0', id: 1, method: 'alchemy_getTokenMetadata', params: [lowerSym]
+                    });
+                    if (data.result) {
+                        return { address: lowerSym, symbol: data.result.symbol || 'TOKEN', decimals: data.result.decimals || 18 };
+                    }
+                } catch (e) {}
+                return { address: lowerSym, symbol: 'TOKEN', decimals: 18 };
+            }
+
+            // 3. Dynamic Token List Lookup (OpenOcean API) - Priority for accuracy
+            try {
+                if (!tokenCache[cid]) {
+                    const json = await proxyFetch('openocean', `/${cid}/tokenList`);
+                    tokenCache[cid] = json.data || json.tokens || [];
+                }
+                const t = tokenCache[cid].find(x =>
+                    (x.symbol && x.symbol.toUpperCase() === cleanSym) ||
+                    (x.address && x.address.toLowerCase() === lowerSym)
+                );
+                if (t) return { address: t.address, symbol: t.symbol, decimals: parseInt(t.decimals) || 18 };
+            } catch (e) {}
+
+            // 4. Institutional Stablecoin Mapping (Fallback)
+            const stMap = {
+                'USDC': {
+                    1: { a: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', d: 6 },
+                    8453: { a: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', d: 6 },
+                    56: { a: '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d', d: 6 },
+                    137: { a: '0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359', d: 6 },
+                    42161: { a: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831', d: 6 },
+                    10: { a: '0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85', d: 6 }
+                },
+                'USDT': {
+                    1: { a: '0xdAC17F958D2ee523a2206206994597C13D831ec7', d: 6 },
+                    8453: { a: '0xfde4C96c8593536E31F229EA8f37b2ADa2699bb2', d: 6 },
+                    56: { a: '0x55d398326f99059fF775485246999027B3197955', d: 18 },
+                    137: { a: '0xc2132D05D31c914a87C6611C10748AEb04B58e8F', d: 6 },
+                    42161: { a: '0xFd086BC7CD5C481DCC9C85ebE478A1C0b69FCbb9', d: 6 },
+                    10: { a: '0x94b008aA00579c1307B0EF2c499aD98a8ce58e58', d: 6 }
+                }
+            };
+
+            let lookup = cleanSym;
+            if (cleanSym.includes('USDC') || cleanSym === 'USD-COIN') lookup = 'USDC';
+            if (cleanSym.includes('USDT') || cleanSym === 'TETHER') lookup = 'USDT';
+
+            if (stMap[lookup] && stMap[lookup][cid]) {
+                return { address: stMap[lookup][cid].a, symbol: lookup, decimals: stMap[lookup][cid].d };
+            }
+
+            return null;
+        }
+
+        async function resolveMetadata(id, msgId, selector) {
+            let address = id;
+            if (id.includes('_')) address = id.split('_')[1];
+            if (!address.startsWith('0x')) return;
+
+            try {
+                const data = await proxyFetch('alchemy', 'base-mainnet', null, 'POST', {
+                    jsonrpc: '2.0', id: 1, method: 'alchemy_getTokenMetadata', params: [address]
+                });
+                if (data.result && data.result.symbol) {
+                    const symbol = data.result.symbol.toUpperCase();
+                    const el = document.querySelector(`#${msgId} ${selector}`);
+                    if (el) el.innerText = symbol;
+                }
+            } catch (e) {}
+        }
+
+        async function executeProtocol(cmd, details) {
+            const statusEl = document.getElementById('status');
+            const statusText = document.getElementById('status-text');
+            statusEl.style.display = 'flex';
+            statusText.innerText = "PREPARING PROTOCOL...";
+
+            try {
+                if (!walletAddress) throw new Error("Please connect your wallet first.");
+
+                const parts = details.split(':');
+                const chainId = 8453;
+                const signer = await provider.getSigner();
+
+                if (cmd === 'SWAP') {
+                    let inSym = parts[0], outSym = parts[1], amount = parts[2];
+                    let inAddrOverride = parts[4], outAddrOverride = parts[5];
+
+                    const inToken = await resolveToken(chainId, inAddrOverride && inAddrOverride !== 'none' ? inAddrOverride : inSym);
+                    const outToken = await resolveToken(chainId, outAddrOverride && outAddrOverride !== 'none' ? outAddrOverride : outSym);
+                    if (!inToken || !outToken) throw new Error(`Token mapping failed.`);
+
+                    statusText.innerText = "FETCHING OPTIMAL ROUTE...";
+
+                    let amountInWei;
+                    if (amount.includes('%')) {
+                        const pct = parseFloat(amount) / 100;
+                        const isNative = inToken.address.toLowerCase() === '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+                        let bal = isNative ? await provider.getBalance(walletAddress) : await (new ethers.Contract(inToken.address, ['function balanceOf(address) view returns (uint256)'], provider)).balanceOf(walletAddress);
+                        if (isNative && pct >= 0.99) bal = bal > ethers.parseEther("0.006") ? bal - ethers.parseEther("0.006") : bal;
+                        amountInWei = (bal * BigInt(Math.floor(pct * 10000)) / 10000n);
+                    } else {
+                        amountInWei = ethers.parseUnits(amount.replace(/[^0-9.]/g, ''), inToken.decimals);
+                    }
+
+                    const decimalAmount = ethers.formatUnits(amountInWei, inToken.decimals);
+                    const gasJson = await proxyFetch('openocean', `/${chainId}/gasPrice`);
+                    const gasPrice = gasJson.data?.standard?.maxFeePerGas || "1000000000";
+
+                    const resData = await proxyFetch('openocean', `/${chainId}/swap`, {
+                        inTokenAddress: inToken.address,
+                        outTokenAddress: outToken.address,
+                        amount: decimalAmount,
+                        slippage: '1',
+                        account: walletAddress,
+                        gasPrice: gasPrice.toString(),
+                        referrer: OO_REFERRER,
+                        referrerFee: '0.2'
+                    });
+
+                    if (resData.code !== 200 && resData.code !== 0) throw new Error(resData.desc || "Route fail.");
+
+                    const data = resData.data;
+                    const txValue = data.value ? BigInt(data.value) : 0n;
+
+                    if (inToken.address.toLowerCase() !== '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee') {
+                        const contract = new ethers.Contract(inToken.address, ['function allowance(address,address) view returns (uint256)', 'function approve(address,uint256) returns (bool)'], signer);
+                        if ((await contract.allowance(walletAddress, data.to)) < amountInWei) {
+                            statusText.innerText = "AWAITING SPENDING APPROVAL...";
+                            await (await contract.approve(data.to, ethers.MaxUint256)).wait();
+                        }
+                    }
+
+                    statusText.innerText = "AWAITING SIGNATURE...";
+
+                    const tx = await signer.sendTransaction({
+                        to: data.to,
+                        data: data.data + BUILDER_CODE_SUFFIX.substring(2),
+                        value: txValue,
+                        gasLimit: data.gas ? (BigInt(data.gas) * 2n) : 500000n
+                    });
+
+                    statusText.innerText = "SETTLING...";
+                    await tx.wait();
+                    const outAmt = parseFloat(ethers.formatUnits(data.outAmount || "0", outToken.decimals)).toFixed(4);
+                    addMessage(`COMMAND:TX:${tx.hash}:${outAmt}:${outToken.symbol}:Protocol successfully settled on Base.`, false);
+                } else if (cmd === 'SEND') {
+                    let sym = parts[0], amount = parts[1], to = parts[2], addrOverride = parts[4];
+                    const token = await resolveToken(chainId, addrOverride && addrOverride !== 'none' ? addrOverride : sym);
+                    if (!token) throw new Error(`${sym} mapping failed.`);
+
+                    statusText.innerText = "PREPARING TRANSFER...";
+
+                    let amountInWei;
+                    if (amount.includes('%')) {
+                        const pct = parseFloat(amount) / 100;
+                        const isNative = token.address.toLowerCase() === '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+                        let bal = isNative ? await provider.getBalance(walletAddress) : await (new ethers.Contract(token.address, ['function balanceOf(address) view returns (uint256)'], provider)).balanceOf(walletAddress);
+                        if (isNative && pct >= 0.99) bal = bal > ethers.parseEther("0.006") ? bal - ethers.parseEther("0.006") : bal;
+                        amountInWei = (bal * BigInt(Math.floor(pct * 10000)) / 10000n);
+                    } else {
+                        amountInWei = ethers.parseUnits(amount.replace(/[^0-9.]/g, ''), token.decimals);
+                    }
+
+                    statusText.innerText = "AWAITING SIGNATURE...";
+                    let tx;
+                    if (token.address.toLowerCase() === '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee') {
+                        tx = await signer.sendTransaction({
+                            to: to,
+                            value: amountInWei,
+                            gasLimit: 21000n
+                        });
+                    } else {
+                        const contract = new ethers.Contract(token.address, ['function transfer(address,uint256) returns (bool)'], signer);
+                        tx = await contract.transfer(to, amountInWei);
+                    }
+                    await tx.wait();
+                    const sentAmt = parseFloat(ethers.formatUnits(amountInWei, token.decimals)).toFixed(4);
+                    addMessage(`COMMAND:TX:${tx.hash}:${sentAmt}:${token.symbol}:Transfer successfully settled on Base.`, false);
+                }
+            } catch (e) { addMessage(` Execution Aborted: ${e.message}`, false); }
+            finally {
+                statusEl.style.display = 'none';
+                statusText.innerText = "SYNCHRONIZING WITH BASE...";
+            }
+            updateBaseBalance();
+        }
+
+        async function dailyCheckIn() {
+            if (!walletAddress) {
+                addMessage("Please connect your wallet first.", false);
+                return;
+            }
+
+            addMessage("Processing check-in signature...", false);
+            const statusEl = document.getElementById('status');
+            const statusText = document.getElementById('status-text');
+            statusEl.style.display = 'flex';
+            statusText.innerText = "VERIFYING INTENT...";
+
+            try {
+                const domain = { name: 'MoonlistBase', version: '1', chainId: 8453 };
+                const types = { CheckIn: [{ name: 'user', type: 'address' }, { name: 'timestamp', type: 'uint256' }] };
+                const value = { user: walletAddress, timestamp: Math.floor(Date.now() / 1000) };
+
+                const signer = await provider.getSigner();
+                const signature = await signer.signTypedData(domain, types, value);
+
+                await fetch(PROXY_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-MOONLIST-KEY': MOONLIST_KEY },
+                    body: JSON.stringify({
+                        target: 'checkin',
+                        body: { wallet: walletAddress, signature: signature, platform: 'base' }
+                    })
+                });
+
+                addMessage(" Institutional check-in complete! 50 Moon Points allocated.", false);
+            } catch (e) {
+                addMessage("Verification failed.", false);
+            }
+            document.getElementById('status').style.display = 'none';
+        }
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('active');
+        }
+
+        function closeSidebarIfMobile() {
+            if (window.innerWidth < 900) {
+                document.getElementById('sidebar').classList.remove('active');
+            }
+        }
+
+        function inputQuick(val) {
+            document.getElementById('chat-input').value = val;
+            handleSend();
+            closeSidebarIfMobile();
+        }
+
+        function addMessage(text, isUser = false) {
+            const list = document.getElementById('list');
+            const landing = document.getElementById('landing');
+            if (landing) landing.style.display = 'none';
+
+            // Add to internal history for AI context
+            if (!text.includes('COMMAND:')) {
+                chatHistory.push({ role: isUser ? 'user' : 'assistant', content: text });
+                if (chatHistory.length > 20) chatHistory.shift();
+            }
+
+            const div = document.createElement('div');
+            div.className = `message ${isUser ? 'user' : 'ai'}`;
+            const msgId = 'msg-' + Math.random().toString(36).substr(2, 9);
+            div.id = msgId;
+
+            let displayContent = text;
+            let commandHtml = '';
+
+            if (!isUser && text.includes('COMMAND:')) {
+                const match = text.match(/COMMAND:([^:]+):(.*)/i);
+                if (match) {
+                    const cmd = match[1].toUpperCase();
+                    const rest = match[2];
+                    const lastColon = rest.lastIndexOf(':');
+                    let details = rest.substring(0, lastColon);
+                    displayContent = rest.substring(lastColon + 1);
+
+                    if (cmd === 'SWAP' || cmd === 'SEND') {
+                        const p = details.split(':');
+                        let fromSym = p[0].toUpperCase();
+                        let toSym = p[1].toUpperCase();
+                        const amount = p[2] || '?';
+                        const fromId = p[4];
+                        const toId = p[5];
+
+                        let formatted = cmd === 'SWAP'
+                            ? `Swap **${amount} <span class="from-token">${fromSym}</span>** for **<span class="to-token">${toSym}</span>** on Base`
+                            : `Send **${amount} <span class="from-token">${fromSym}</span>** to **${p[2].substring(0,6)}...** on Base`;
+
+                        commandHtml = `
+                            <div style="margin-top: 16px; background: rgba(0,0,0,0.2); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;">
+                                <div style="padding: 12px; font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; border-bottom: 1px solid var(--border);">Authorized Proposal</div>
+                                <div style="padding: 16px;">
+                                    <div style="font-size: 16px; font-weight: 700; color: white; margin-bottom: 8px;">${cmd} Protocol</div>
+                                    <div class="proposal-formatted" style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">${formatted}</div>
+                                    <button onclick="window.executeProtocol('${cmd}', '${details}')" style="width: 100%; padding: 12px; background: white; color: black; border: none; border-radius: 8px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                                        <i class="ph-bold ph-check-circle"></i> Approve & Broadcast
+                                    </button>
+                                </div>
+                            </div>`;
+
+                        // Queue async resolution for "Token" placeholders after DOM update
+                        setTimeout(() => {
+                            if (fromSym === 'TOKEN' && fromId) resolveMetadata(fromId, msgId, '.from-token');
+                            if (toSym === 'TOKEN' && toId) resolveMetadata(toId, msgId, '.to-token');
+                        }, 50);
+                    } else if (cmd === 'TX') {
+                        const p = details.split(':');
+                        const hash = p[0];
+                        const amount = p[1];
+                        const symbol = p[2] ? p[2].toUpperCase() : '';
+
+                        commandHtml = `
+                            <div style="margin-top: 16px; background: rgba(16, 217, 138, 0.1); border: 1px solid rgba(16, 217, 138, 0.2); border-radius: 12px; padding: 16px;">
+                                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px;">
+                                    <i class="ph-fill ph-check-circle" style="color: var(--success); font-size: 24px;"></i>
+                                    <div>
+                                        <div style="font-size: 14px; font-weight: 700; color: white;">Transaction Confirmed</div>
+                                        ${amount && amount !== '0.000' ? `<div style="font-size: 12px; color: var(--success); font-weight: 600;">Received ${amount} ${symbol}</div>` : ''}
+                                    </div>
+                                </div>
+                                <a href="https://basescan.org/tx/${hash}" target="_blank" style="display: block; background: rgba(255,255,255,0.05); border: 1px solid var(--border); padding: 12px; border-radius: 8px; color: var(--text-muted); font-family: 'JetBrains Mono'; font-size: 12px; text-decoration: none; word-break: break-all; transition: 0.2s;">
+                                    ${hash}
+                                    <i class="ph ph-arrow-square-out" style="float: right; margin-top: 2px;"></i>
+                                </a>
+                            </div>`;
+                    }
+                }
+            }
+
+            let content = displayContent;
+            try {
+                if (window.marked && typeof window.marked.parse === 'function') {
+                    content = window.marked.parse(displayContent);
+                }
+            } catch (e) { console.warn("Marked parse failed", e); }
+
+            div.innerHTML = `<div class="msg-content">${content}${commandHtml}</div>`;
+            list.appendChild(div);
+
+            const scroller = document.getElementById('scroller');
+            scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' });
+        }
+
+        async function handleSend(overrideQuery) {
+            const input = document.getElementById('chat-input');
+            const q = overrideQuery || input.value.trim();
+            if (!q) return;
+
+            // Capture context from previous messages BEFORE adding current query to chatHistory
+            const previousTurn = chatHistory.length > 0 ? [chatHistory[chatHistory.length - 1]] : [];
+
+            if (!overrideQuery) {
+                addMessage(q, true);
+                input.value = '';
+            }
+
+            const statusEl = document.getElementById('status');
+            const statusText = document.getElementById('status-text');
+            statusEl.style.display = 'flex';
+            statusText.innerText = "THINKING...";
+
+            // 1. Parallelize & Cache Context Data
+            const marketTask = (async () => {
+                const now = Date.now();
+                if (now - marketCache.lastFetch < 300000 && marketCache.data.length > 0) return marketCache.data;
+                try {
+                    const res = await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=50&sparkline=true');
+                    if (res.ok) {
+                        marketCache.data = await res.json();
+                        marketCache.lastFetch = now;
+                    }
+                } catch (e) {}
+                return marketCache.data;
+            })();
+
+            const balanceTask = updateBaseBalance();
+            const [topCoins, _] = await Promise.all([marketTask, balanceTask]);
+
+            const balanceVal = document.getElementById('base-balance').innerText;
+            const cleanBal = parseFloat(balanceVal.split(' ')[0]) || 0;
+
+            // Strict Base context reinforcement
+            const finalQuery = q.toLowerCase().includes('base') ? q : `${q} (on Base Network)`;
+
+            try {
+                // If it's a swap/send intent and we're on Smart Wallet, we can use Atomic Batches (EIP-5792)
+                const res = await fetch(PROXY_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-MOONLIST-KEY': MOONLIST_KEY },
+                    body: JSON.stringify({
+                        target: 'brain',
+                        method: 'POST',
+                        body: {
+                            query: finalQuery,
+                            history: previousTurn, // Send exactly 1 previous message for context
+                            moonlistEvm: walletAddress,
+                            platform: 'base',
+                            network: 'base-mainnet',
+                            portfolio: basePortfolio.map(i => {
+                                const coinMatch = (Array.isArray(topCoins) ? topCoins : []).find(c => c.symbol.toLowerCase() === i.symbol.toLowerCase());
+                                const price = coinMatch ? coinMatch.current_price : 0;
+                                return {
+                                    symbol: i.symbol,
+                                    amount: i.amount,
+                                    totalValue: i.amount * price,
+                                    chain: 'Base',
+                                    id: i.contract || i.symbol.toLowerCase(),
+                                    isOnChain: !i.isNative
+                                };
+                            }),
+                            allCoins: (Array.isArray(topCoins) ? topCoins : []).map(c => ({
+                                id: c.id, symbol: c.symbol, name: c.name,
+                                current_price: c.current_price,
+                                price_change_percentage_24h: c.price_change_percentage_24h
+                            })),
+                            capabilities: { atomicBatch: true, paymasterService: true, percentageAmount: true, baseIntents: true }
+                        }
+                    })
+                });
+                const data = await res.json();
+
+                // Robust extraction of the reply
+                let reply = "Brain synchronizing. Standing by.";
+                if (data.reply) reply = data.reply;
+                else if (data.body && data.body.reply) reply = data.body.reply;
+                else if (data.text) reply = data.text;
+                else if (data.error) reply = `Agentic Fault: ${data.error}`;
+
+                const calls = data.calls || (data.body && data.body.calls);
+
+                if (calls && baseProvider && baseProvider.isCoinbaseWallet) {
+                    addMessage("Preparing atomic execution batch...", false);
+                    try {
+                        const callHash = await baseProvider.request({
+                            method: 'wallet_sendCalls',
+                            params: [{
+                                version: '1.0',
+                                chainId: BASE_CHAIN_ID,
+                                from: walletAddress,
+                                calls: calls,
+                                capabilities: {
+                                    paymasterService: { url: BASE_RPC_URL },
+                                    dataSuffix: {
+                                        value: BUILDER_CODE_SUFFIX,
+                                        optional: true
+                                    }
+                                }
+                            }]
+                        });
+                        addMessage(`✅ Intent executed: ${callHash}`, false);
+                    } catch (e) {
+                        addMessage("Batch execution declined.", false);
+                    }
+                } else {
+                    addMessage(reply, false);
+                }
+            } catch (e) {
+                addMessage("Synchronization error. Connection disrupted.", false);
+            }
+            document.getElementById('status').style.display = 'none';
+        }
+
+        document.getElementById('chat-input').onkeydown = (e) => { if(e.key === 'Enter') handleSend(); };
+
+        window.connectBase = connectBase;
+        window.dailyCheckIn = dailyCheckIn;
+        window.toggleSidebar = toggleSidebar;
+        window.closeSidebarIfMobile = closeSidebarIfMobile;
+        window.inputQuick = inputQuick;
+        window.addMessage = addMessage;
+        window.handleSend = handleSend;
+        window.executeProtocol = executeProtocol;
+    </script>
+</body>
+</html>
